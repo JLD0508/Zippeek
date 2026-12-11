@@ -124,13 +124,13 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 150px;
+      max-width: 130px;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       flex-shrink: 0;
     }
 
@@ -256,13 +256,13 @@
 
     @media (min-width: 768px) {
       #workspace { flex-direction: row; }
-      #zipFileName { max-width: 280px; }
+      #zipFileName { max-width: 260px; }
     }
 
     /* Panel de archivos */
     aside#sidebarPanel {
       width: 100%;
-      height: 42%;
+      height: 40%;
       background-color: var(--bg-card);
       border-bottom: 1px solid var(--border);
       display: flex;
@@ -385,14 +385,13 @@
       flex-direction: column;
       background-color: var(--bg-main);
       overflow: hidden;
-      height: 58%;
+      height: 60%;
     }
 
     @media (min-width: 768px) {
       section#viewerSection { height: 100%; }
     }
 
-    /* Modo pantalla completa / expandido dentro de la app */
     section#viewerSection.fullscreen-mode {
       position: fixed;
       inset: 0;
@@ -420,7 +419,7 @@
       align-items: center;
       gap: 8px;
       min-width: 0;
-      flex: 1 1 140px;
+      flex: 1 1 130px;
     }
 
     #previewFileName {
@@ -439,11 +438,11 @@
       gap: 5px;
     }
 
-    /* Barra de zoom para PDF */
-    #pdfZoomBar {
+    /* Barra de zoom para PDF e imágenes */
+    #zoomBar {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       background-color: var(--bg-elevated);
       border: 1px solid var(--border-light);
       border-radius: 9px;
@@ -484,6 +483,10 @@
       justify-content: center;
       padding: 14px;
       position: relative;
+      touch-action: none;
+    }
+
+    #previewContainer.text-mode {
       touch-action: pan-x pan-y pinch-zoom;
     }
 
@@ -526,6 +529,14 @@
       flex-shrink: 0;
     }
 
+    .image-stage {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 100%;
+      min-height: 100%;
+    }
+
     .checkerboard {
       background-color: #18181b;
       background-image:
@@ -535,21 +546,22 @@
         linear-gradient(-45deg, transparent 75%, #27272a 75%);
       background-size: 20px 20px;
       background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
-      padding: 12px;
+      padding: 10px;
       border-radius: 12px;
       border: 1px solid var(--border);
-      max-width: 100%;
-      max-height: 100%;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
+      transition: width 0.08s ease-out;
     }
 
     .checkerboard img {
-      max-width: 100%;
-      max-height: 75vh;
-      object-fit: contain;
+      width: 100%;
+      height: auto;
+      display: block;
       border-radius: 6px;
+      user-select: none;
+      -webkit-user-drag: none;
     }
 
     .media-card {
@@ -591,8 +603,8 @@
 
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Modal */
-    #helpModal {
+    /* Modales (Ayuda e Historial) */
+    .modal-backdrop {
       position: fixed;
       inset: 0;
       background: rgba(0, 0, 0, 0.78);
@@ -608,8 +620,11 @@
       border: 1px solid var(--border-light);
       border-radius: 18px;
       width: 100%;
-      max-width: 400px;
-      padding: 20px;
+      max-width: 420px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      padding: 18px;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
     }
 
@@ -618,6 +633,7 @@
       align-items: center;
       justify-content: space-between;
       margin-bottom: 12px;
+      flex-shrink: 0;
     }
 
     .modal-head h3 {
@@ -637,6 +653,53 @@
       flex-direction: column;
       gap: 8px;
       margin-bottom: 16px;
+    }
+
+    .history-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .history-item {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .history-item:hover { border-color: var(--accent-hover); }
+
+    .history-meta {
+      min-width: 0;
+    }
+
+    .history-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .modal-footer-row {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
     .c-rose { color: #fb7185; }
@@ -669,6 +732,10 @@
       <button id="installBtn" class="btn btn-emerald hidden">
         <i data-lucide="download" width="14" height="14"></i>
         <span>Instalar</span>
+      </button>
+
+      <button id="historyBtn" class="btn btn-icon" title="Historial">
+        <i data-lucide="history" width="16" height="16"></i>
       </button>
 
       <button id="helpBtn" class="btn btn-icon" title="Ayuda">
@@ -743,7 +810,7 @@
         </div>
 
         <div id="previewActions" class="hidden">
-          <div id="pdfZoomBar" class="hidden">
+          <div id="zoomBar" class="hidden">
             <button id="zoomOutBtn" class="zoom-btn" title="Alejar">−</button>
             <span id="zoomLabel" title="Restablecer zoom">100%</span>
             <button id="zoomInBtn" class="zoom-btn" title="Acercar">+</button>
@@ -775,8 +842,28 @@
     </section>
   </div>
 
+  <!-- Modal de Historial -->
+  <div id="historyModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>
+          <i data-lucide="history" width="16" height="16" class="c-indigo"></i>
+          Historial reciente
+        </h3>
+        <button id="closeHistoryBtn" class="btn btn-icon">
+          <i data-lucide="x" width="15" height="15"></i>
+        </button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+      <div class="modal-footer-row">
+        <button id="clearHistoryBtn" class="btn" style="flex:1;">Borrar historial</button>
+        <button id="closeHistoryBtnBottom" class="btn btn-primary" style="flex:1;">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal de Ayuda -->
-  <div id="helpModal" class="hidden">
+  <div id="helpModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-head">
         <h3>
@@ -806,6 +893,8 @@
 
     if (window.lucide) lucide.createIcons();
 
+    const HISTORY_STORAGE_KEY = 'zippeek_recent_history_v1';
+
     let currentZip = null;
     let currentZipName = '';
     let zipHistoryStack = [];
@@ -813,11 +902,16 @@
     let currentSelectedEntry = null;
     let deferredInstallPrompt = null;
 
-    // Estado de pantalla completa y zoom de PDF
+    // Estado de pantalla completa y zoom (PDF e imágenes)
     let isExpandedView = false;
     let currentPdfDoc = null;
     let currentPdfPagesCount = 0;
-    let pdfZoomScale = 1.0;
+    let activeMediaType = null; // 'pdf' | 'image' | null
+    let zoomScale = 1.0;
+
+    // Estado de pellizco (pinch-to-zoom)
+    let pinchStartDistance = null;
+    let pinchStartZoom = 1.0;
 
     const dropZone = document.getElementById('dropZone');
     const workspace = document.getElementById('workspace');
@@ -833,13 +927,113 @@
     const backNestedBtn = document.getElementById('backNestedBtn');
     const installBtn = document.getElementById('installBtn');
     const helpModal = document.getElementById('helpModal');
+    const historyModal = document.getElementById('historyModal');
+    const historyListEl = document.getElementById('historyList');
     const fullscreenBtn = document.getElementById('fullscreenBtn');
     const fullscreenBtnLabel = document.getElementById('fullscreenBtnLabel');
     const minimizeBtn = document.getElementById('minimizeBtn');
-    const pdfZoomBar = document.getElementById('pdfZoomBar');
+    const zoomBar = document.getElementById('zoomBar');
     const zoomInBtn = document.getElementById('zoomInBtn');
     const zoomOutBtn = document.getElementById('zoomOutBtn');
     const zoomLabel = document.getElementById('zoomLabel');
+
+    function getHistoryItems() {
+      try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function recordHistoryItem({ type, name, zipName, fullPath, size }) {
+      const items = getHistoryItems();
+      const entry = {
+        id: `${type}:${zipName || ''}:${fullPath || name}`,
+        type, // 'zip' | 'file'
+        name,
+        zipName: zipName || '',
+        fullPath: fullPath || '',
+        size: size || 0,
+        timestamp: Date.now()
+      };
+      const filtered = items.filter((item) => item.id !== entry.id);
+      filtered.unshift(entry);
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(filtered.slice(0, 25)));
+      } catch (_) {}
+    }
+
+    function formatHistoryTime(ts) {
+      try {
+        return new Date(ts).toLocaleString('es-CO', {
+          day: '2-digit',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function renderHistoryModal() {
+      const items = getHistoryItems();
+      historyListEl.innerHTML = '';
+
+      if (items.length === 0) {
+        historyListEl.innerHTML = `<div class="empty-preview" style="padding:20px;">Aún no hay archivos en el historial</div>`;
+        return;
+      }
+
+      items.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'history-item';
+        const isSameZip = currentZip && item.zipName === currentZipName;
+        const subtitle = item.type === 'zip'
+          ? `Archivo ZIP • ${formatHistoryTime(item.timestamp)}`
+          : `Dentro de ${item.zipName || 'ZIP'} • ${formatBytes(item.size)} • ${formatHistoryTime(item.timestamp)}`;
+
+        row.innerHTML = `
+          <div class="history-meta">
+            <div class="history-name">${item.name}</div>
+            <div class="history-sub">${subtitle}</div>
+          </div>
+          <span class="badge">${item.type === 'zip' ? 'ZIP' : (isSameZip ? 'ABRIR' : 'EN ZIP')}</span>
+        `;
+
+        row.addEventListener('click', async () => {
+          historyModal.classList.add('hidden');
+          if (item.type === 'zip') {
+            alert(`Para reabrir "${item.name}", selecciónalo con el botón "Abrir ZIP".`);
+            return;
+          }
+          if (isSameZip && item.fullPath) {
+            await openArchivedFile({
+              name: item.name,
+              fullPath: item.fullPath,
+              size: item.size
+            }, { skipHistory: false });
+          } else {
+            alert(`Abre primero "${item.zipName}" con "Abrir ZIP" para cargar "${item.name}".`);
+          }
+        });
+
+        historyListEl.appendChild(row);
+      });
+    }
+
+    document.getElementById('historyBtn').addEventListener('click', () => {
+      renderHistoryModal();
+      historyModal.classList.remove('hidden');
+    });
+    document.getElementById('closeHistoryBtn').addEventListener('click', () => historyModal.classList.add('hidden'));
+    document.getElementById('closeHistoryBtnBottom').addEventListener('click', () => historyModal.classList.add('hidden'));
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      try { localStorage.removeItem(HISTORY_STORAGE_KEY); } catch (_) {}
+      renderHistoryModal();
+    });
 
     function setExpandedView(expanded) {
       isExpandedView = expanded;
@@ -853,8 +1047,10 @@
         fullscreenBtnLabel.textContent = 'Pantalla completa';
       }
       if (window.lucide) lucide.createIcons();
-      if (currentPdfDoc) {
+      if (activeMediaType === 'pdf' && currentPdfDoc) {
         renderPdfPages();
+      } else if (activeMediaType === 'image') {
+        applyImageZoom();
       }
     }
 
@@ -868,25 +1064,64 @@
     });
 
     function updateZoomDisplay() {
-      zoomLabel.textContent = `${Math.round(pdfZoomScale * 100)}%`;
+      zoomLabel.textContent = `${Math.round(zoomScale * 100)}%`;
     }
 
-    async function changePdfZoom(delta) {
-      if (!currentPdfDoc) return;
-      const nextScale = Math.min(3.0, Math.max(0.6, +(pdfZoomScale + delta).toFixed(2)));
-      if (nextScale === pdfZoomScale) return;
-      pdfZoomScale = nextScale;
-      updateZoomDisplay();
-      await renderPdfPages();
+    function applyImageZoom() {
+      const box = previewContainer.querySelector('.checkerboard');
+      if (!box) return;
+      const maxBaseWidth = Math.max((previewContainer.clientWidth || window.innerWidth) - 28, 180);
+      const baseWidth = Math.min(maxBaseWidth, isExpandedView ? 960 : 620);
+      const targetWidth = Math.round(baseWidth * zoomScale);
+      box.style.width = `${targetWidth}px`;
+      box.style.maxWidth = 'none';
     }
 
-    zoomInBtn.addEventListener('click', () => changePdfZoom(0.25));
-    zoomOutBtn.addEventListener('click', () => changePdfZoom(-0.25));
-    zoomLabel.addEventListener('click', async () => {
-      if (!currentPdfDoc) return;
-      pdfZoomScale = 1.0;
+    async function setZoomValue(nextScale) {
+      if (!activeMediaType) return;
+      const clamped = Math.min(3.5, Math.max(0.5, +nextScale.toFixed(2)));
+      if (clamped === zoomScale) return;
+      zoomScale = clamped;
       updateZoomDisplay();
-      await renderPdfPages();
+
+      if (activeMediaType === 'pdf' && currentPdfDoc) {
+        await renderPdfPages();
+      } else if (activeMediaType === 'image') {
+        applyImageZoom();
+      }
+    }
+
+    zoomInBtn.addEventListener('click', () => setZoomValue(zoomScale + 0.25));
+    zoomOutBtn.addEventListener('click', () => setZoomValue(zoomScale - 0.25));
+    zoomLabel.addEventListener('click', () => setZoomValue(1.0));
+
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    previewContainer.addEventListener('touchstart', (e) => {
+      if (activeMediaType && e.touches.length === 2) {
+        e.preventDefault();
+        pinchStartDistance = getTouchDistance(e.touches);
+        pinchStartZoom = zoomScale;
+      }
+    }, { passive: false });
+
+    previewContainer.addEventListener('touchmove', (e) => {
+      if (activeMediaType && e.touches.length === 2 && pinchStartDistance) {
+        e.preventDefault();
+        const currentDist = getTouchDistance(e.touches);
+        const ratio = currentDist / pinchStartDistance;
+        setZoomValue(pinchStartZoom * ratio);
+      }
+    }, { passive: false });
+
+    previewContainer.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) {
+        pinchStartDistance = null;
+      }
     });
 
     if ('serviceWorker' in navigator) {
@@ -990,6 +1225,13 @@
         zipFileNameEl.textContent = name;
         dropZone.classList.add('hidden');
         workspace.classList.remove('hidden');
+
+        recordHistoryItem({
+          type: 'zip',
+          name,
+          zipName: name,
+          size: fileOrBlob.size || 0
+        });
 
         setExpandedView(false);
         resetPreview();
@@ -1148,14 +1390,15 @@
       currentSelectedEntry = null;
       currentPdfDoc = null;
       currentPdfPagesCount = 0;
-      pdfZoomScale = 1.0;
+      activeMediaType = null;
+      zoomScale = 1.0;
       updateZoomDisplay();
-      pdfZoomBar.classList.add('hidden');
+      zoomBar.classList.add('hidden');
       setExpandedView(false);
 
       previewFileName.textContent = 'Selecciona un archivo de la lista';
       previewActions.classList.add('hidden');
-      previewContainer.className = '';
+      previewContainer.className = 'text-mode';
       previewContainer.innerHTML = `
         <div class="empty-preview">
           <i data-lucide="eye" width="36" height="36"></i>
@@ -1172,7 +1415,7 @@
 
       const infoBar = document.createElement('div');
       infoBar.className = 'pdf-badge';
-      infoBar.textContent = `Documento PDF • ${currentPdfPagesCount} página${currentPdfPagesCount === 1 ? '' : 's'} • Zoom ${Math.round(pdfZoomScale * 100)}%`;
+      infoBar.textContent = `Documento PDF • ${currentPdfPagesCount} página${currentPdfPagesCount === 1 ? '' : 's'} • Zoom ${Math.round(zoomScale * 100)}%`;
       previewContainer.appendChild(infoBar);
 
       const availableWidth = Math.max((previewContainer.clientWidth || window.innerWidth) - 32, 240);
@@ -1183,15 +1426,15 @@
         const unscaledViewport = page.getViewport({ scale: 1 });
         const fitScale = baseTargetWidth / unscaledViewport.width;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const renderScale = fitScale * pdfZoomScale * dpr;
+        const renderScale = fitScale * zoomScale * dpr;
         const viewport = page.getViewport({ scale: renderScale });
 
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${Math.floor(unscaledViewport.width * fitScale * pdfZoomScale)}px`;
-        canvas.style.height = `${Math.floor(unscaledViewport.height * fitScale * pdfZoomScale)}px`;
+        canvas.style.width = `${Math.floor(unscaledViewport.width * fitScale * zoomScale)}px`;
+        canvas.style.height = `${Math.floor(unscaledViewport.height * fitScale * zoomScale)}px`;
         canvas.className = 'pdf-canvas';
 
         previewContainer.appendChild(canvas);
@@ -1209,14 +1452,23 @@
       }
       currentPdfDoc = null;
       currentPdfPagesCount = 0;
-      pdfZoomScale = 1.0;
+      activeMediaType = null;
+      zoomScale = 1.0;
       updateZoomDisplay();
-      pdfZoomBar.classList.add('hidden');
+      zoomBar.classList.add('hidden');
 
       currentSelectedEntry = { entry, name: fileItem.name, size: fileItem.size };
       previewFileName.textContent = fileItem.name;
       previewActions.classList.remove('hidden');
-      previewContainer.className = '';
+      previewContainer.className = 'text-mode';
+
+      recordHistoryItem({
+        type: 'file',
+        name: fileItem.name,
+        zipName: currentZipName,
+        fullPath: fileItem.fullPath,
+        size: fileItem.size || 0
+      });
 
       previewContainer.innerHTML = `
         <div class="empty-preview">
@@ -1241,7 +1493,8 @@
 
           currentPdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
           currentPdfPagesCount = currentPdfDoc.numPages;
-          pdfZoomBar.classList.remove('hidden');
+          activeMediaType = 'pdf';
+          zoomBar.classList.remove('hidden');
           await renderPdfPages();
           return;
         }
@@ -1254,12 +1507,17 @@
           const rawBlob = await entry.async('blob');
           const typedBlob = new Blob([rawBlob], { type: mimeMap[ext] || 'image/png' });
           currentBlobUrl = URL.createObjectURL(typedBlob);
+          activeMediaType = 'image';
+          zoomBar.classList.remove('hidden');
 
           previewContainer.innerHTML = `
-            <div class="checkerboard">
-              <img src="${currentBlobUrl}" alt="${fileItem.name}" />
+            <div class="image-stage">
+              <div class="checkerboard">
+                <img src="${currentBlobUrl}" alt="${fileItem.name}" />
+              </div>
             </div>
           `;
+          applyImageZoom();
           return;
         }
 
