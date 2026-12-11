@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#09090b" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -42,17 +42,18 @@
     }
 
     html, body {
+      min-height: 100%;
       height: 100%;
       background-color: var(--bg-main);
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      overflow: hidden;
       -webkit-tap-highlight-color: transparent;
     }
 
     body {
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
 
     .hidden { display: none !important; }
@@ -96,9 +97,7 @@
       box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
     }
 
-    .brand-info {
-      min-width: 0;
-    }
+    .brand-info { min-width: 0; }
 
     .brand-title {
       font-size: 14px;
@@ -140,10 +139,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       border: none;
       border-radius: 9px;
-      padding: 7px 12px;
+      padding: 7px 10px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
@@ -152,6 +151,7 @@
       border: 1px solid var(--border-light);
       transition: background-color 0.15s, transform 0.1s;
       text-decoration: none;
+      white-space: nowrap;
     }
 
     .btn:active { transform: scale(0.97); }
@@ -159,6 +159,12 @@
     .btn-primary:hover { background-color: var(--accent-hover); }
     .btn-emerald { background-color: var(--emerald); border-color: var(--emerald-hover); }
     .btn-icon { padding: 7px 9px; color: var(--text-muted); }
+
+    .btn-minimize {
+      background-color: #27272a;
+      border-color: #52525b;
+      color: #ffffff;
+    }
 
     /* Pantalla inicial */
     #dropZone {
@@ -256,7 +262,7 @@
     /* Panel de archivos */
     aside#sidebarPanel {
       width: 100%;
-      height: 46%;
+      height: 42%;
       background-color: var(--bg-card);
       border-bottom: 1px solid var(--border);
       display: flex;
@@ -373,28 +379,39 @@
     .rotate-neg-90 { transform: rotate(-90deg); }
 
     /* Panel derecho (Visor) */
-    section.viewer-section {
+    section#viewerSection {
       flex: 1;
       display: flex;
       flex-direction: column;
       background-color: var(--bg-main);
       overflow: hidden;
-      height: 54%;
+      height: 58%;
     }
 
     @media (min-width: 768px) {
-      section.viewer-section { height: 100%; }
+      section#viewerSection { height: 100%; }
+    }
+
+    /* Modo pantalla completa / expandido dentro de la app */
+    section#viewerSection.fullscreen-mode {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 40;
+      background-color: var(--bg-main);
     }
 
     #previewHeader {
-      height: 46px;
+      min-height: 48px;
       border-bottom: 1px solid var(--border);
       background-color: var(--bg-card);
-      padding: 0 12px;
+      padding: 6px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
       flex-shrink: 0;
     }
 
@@ -403,6 +420,7 @@
       align-items: center;
       gap: 8px;
       min-width: 0;
+      flex: 1 1 140px;
     }
 
     #previewFileName {
@@ -417,8 +435,45 @@
     #previewActions {
       display: flex;
       align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    /* Barra de zoom para PDF */
+    #pdfZoomBar {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      padding: 2px 5px;
+    }
+
+    .zoom-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .zoom-btn:hover { background-color: var(--bg-hover); }
+
+    #zoomLabel {
+      font-size: 11px;
+      font-weight: 600;
+      color: #c7d2fe;
+      min-width: 40px;
+      text-align: center;
+      cursor: pointer;
     }
 
     #previewContainer {
@@ -427,8 +482,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       position: relative;
+      touch-action: pan-x pan-y pinch-zoom;
     }
 
     #previewContainer.pdf-mode {
@@ -463,11 +519,11 @@
     }
 
     .pdf-canvas {
-      max-width: 100%;
-      height: auto;
+      display: block;
       border-radius: 8px;
       background: #fff;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      flex-shrink: 0;
     }
 
     .checkerboard {
@@ -491,7 +547,7 @@
 
     .checkerboard img {
       max-width: 100%;
-      max-height: 70vh;
+      max-height: 75vh;
       object-fit: contain;
       border-radius: 6px;
     }
@@ -595,7 +651,7 @@
 <body>
 
   <!-- Barra Superior -->
-  <header>
+  <header id="mainHeader">
     <div class="brand">
       <div class="brand-icon">
         <i data-lucide="archive" width="18" height="18"></i>
@@ -675,18 +731,35 @@
       <div id="fileTree"></div>
     </aside>
 
-    <section class="viewer-section">
+    <section id="viewerSection">
       <div id="previewHeader">
         <div class="preview-title-wrap">
+          <button id="minimizeBtn" class="btn btn-minimize hidden" title="Minimizar / Volver a la lista">
+            <i data-lucide="arrow-left" width="14" height="14"></i>
+            <span>Volver</span>
+          </button>
           <i data-lucide="file" width="15" height="15" class="c-indigo"></i>
           <span id="previewFileName">Selecciona un archivo de la lista</span>
         </div>
+
         <div id="previewActions" class="hidden">
-          <button id="openTabBtn" class="btn">
+          <div id="pdfZoomBar" class="hidden">
+            <button id="zoomOutBtn" class="zoom-btn" title="Alejar">−</button>
+            <span id="zoomLabel" title="Restablecer zoom">100%</span>
+            <button id="zoomInBtn" class="zoom-btn" title="Acercar">+</button>
+          </div>
+
+          <button id="fullscreenBtn" class="btn" title="Pantalla completa">
+            <i data-lucide="maximize-2" width="13" height="13"></i>
+            <span id="fullscreenBtnLabel">Pantalla completa</span>
+          </button>
+
+          <button id="openTabBtn" class="btn" title="Abrir en pestaña nueva">
             <i data-lucide="external-link" width="13" height="13"></i>
             <span>Pestaña</span>
           </button>
-          <button id="downloadSingleBtn" class="btn btn-primary">
+
+          <button id="downloadSingleBtn" class="btn btn-primary" title="Extraer archivo">
             <i data-lucide="download" width="13" height="13"></i>
             <span>Extraer</span>
           </button>
@@ -740,6 +813,12 @@
     let currentSelectedEntry = null;
     let deferredInstallPrompt = null;
 
+    // Estado de pantalla completa y zoom de PDF
+    let isExpandedView = false;
+    let currentPdfDoc = null;
+    let currentPdfPagesCount = 0;
+    let pdfZoomScale = 1.0;
+
     const dropZone = document.getElementById('dropZone');
     const workspace = document.getElementById('workspace');
     const zipFileNameEl = document.getElementById('zipFileName');
@@ -747,12 +826,68 @@
     const searchInput = document.getElementById('searchInput');
     const fileCountLabel = document.getElementById('fileCountLabel');
     const totalSizeLabel = document.getElementById('totalSizeLabel');
+    const viewerSection = document.getElementById('viewerSection');
     const previewContainer = document.getElementById('previewContainer');
     const previewFileName = document.getElementById('previewFileName');
     const previewActions = document.getElementById('previewActions');
     const backNestedBtn = document.getElementById('backNestedBtn');
     const installBtn = document.getElementById('installBtn');
     const helpModal = document.getElementById('helpModal');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const fullscreenBtnLabel = document.getElementById('fullscreenBtnLabel');
+    const minimizeBtn = document.getElementById('minimizeBtn');
+    const pdfZoomBar = document.getElementById('pdfZoomBar');
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    const zoomLabel = document.getElementById('zoomLabel');
+
+    function setExpandedView(expanded) {
+      isExpandedView = expanded;
+      if (isExpandedView) {
+        viewerSection.classList.add('fullscreen-mode');
+        minimizeBtn.classList.remove('hidden');
+        fullscreenBtnLabel.textContent = 'Minimizar';
+      } else {
+        viewerSection.classList.remove('fullscreen-mode');
+        minimizeBtn.classList.add('hidden');
+        fullscreenBtnLabel.textContent = 'Pantalla completa';
+      }
+      if (window.lucide) lucide.createIcons();
+      if (currentPdfDoc) {
+        renderPdfPages();
+      }
+    }
+
+    fullscreenBtn.addEventListener('click', () => setExpandedView(!isExpandedView));
+    minimizeBtn.addEventListener('click', () => setExpandedView(false));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isExpandedView) {
+        setExpandedView(false);
+      }
+    });
+
+    function updateZoomDisplay() {
+      zoomLabel.textContent = `${Math.round(pdfZoomScale * 100)}%`;
+    }
+
+    async function changePdfZoom(delta) {
+      if (!currentPdfDoc) return;
+      const nextScale = Math.min(3.0, Math.max(0.6, +(pdfZoomScale + delta).toFixed(2)));
+      if (nextScale === pdfZoomScale) return;
+      pdfZoomScale = nextScale;
+      updateZoomDisplay();
+      await renderPdfPages();
+    }
+
+    zoomInBtn.addEventListener('click', () => changePdfZoom(0.25));
+    zoomOutBtn.addEventListener('click', () => changePdfZoom(-0.25));
+    zoomLabel.addEventListener('click', async () => {
+      if (!currentPdfDoc) return;
+      pdfZoomScale = 1.0;
+      updateZoomDisplay();
+      await renderPdfPages();
+    });
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -856,6 +991,7 @@
         dropZone.classList.add('hidden');
         workspace.classList.remove('hidden');
 
+        setExpandedView(false);
         resetPreview();
         renderFileTree();
       } catch (err) {
@@ -1010,6 +1146,13 @@
         currentBlobUrl = null;
       }
       currentSelectedEntry = null;
+      currentPdfDoc = null;
+      currentPdfPagesCount = 0;
+      pdfZoomScale = 1.0;
+      updateZoomDisplay();
+      pdfZoomBar.classList.add('hidden');
+      setExpandedView(false);
+
       previewFileName.textContent = 'Selecciona un archivo de la lista';
       previewActions.classList.add('hidden');
       previewContainer.className = '';
@@ -1022,6 +1165,40 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    async function renderPdfPages() {
+      if (!currentPdfDoc) return;
+      previewContainer.innerHTML = '';
+      previewContainer.className = 'pdf-mode';
+
+      const infoBar = document.createElement('div');
+      infoBar.className = 'pdf-badge';
+      infoBar.textContent = `Documento PDF • ${currentPdfPagesCount} página${currentPdfPagesCount === 1 ? '' : 's'} • Zoom ${Math.round(pdfZoomScale * 100)}%`;
+      previewContainer.appendChild(infoBar);
+
+      const availableWidth = Math.max((previewContainer.clientWidth || window.innerWidth) - 32, 240);
+      const baseTargetWidth = Math.min(availableWidth, isExpandedView ? 1100 : 820);
+
+      for (let pageNum = 1; pageNum <= currentPdfPagesCount; pageNum++) {
+        const page = await currentPdfDoc.getPage(pageNum);
+        const unscaledViewport = page.getViewport({ scale: 1 });
+        const fitScale = baseTargetWidth / unscaledViewport.width;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const renderScale = fitScale * pdfZoomScale * dpr;
+        const viewport = page.getViewport({ scale: renderScale });
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        canvas.style.width = `${Math.floor(unscaledViewport.width * fitScale * pdfZoomScale)}px`;
+        canvas.style.height = `${Math.floor(unscaledViewport.height * fitScale * pdfZoomScale)}px`;
+        canvas.className = 'pdf-canvas';
+
+        previewContainer.appendChild(canvas);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+      }
+    }
+
     async function openArchivedFile(fileItem) {
       const entry = resolveZipEntry(fileItem.fullPath);
       if (!entry) return;
@@ -1030,6 +1207,11 @@
         URL.revokeObjectURL(currentBlobUrl);
         currentBlobUrl = null;
       }
+      currentPdfDoc = null;
+      currentPdfPagesCount = 0;
+      pdfZoomScale = 1.0;
+      updateZoomDisplay();
+      pdfZoomBar.classList.add('hidden');
 
       currentSelectedEntry = { entry, name: fileItem.name, size: fileItem.size };
       previewFileName.textContent = fileItem.name;
@@ -1057,31 +1239,10 @@
           const blob = new Blob([arrayBuffer], { type: 'application/pdf' });
           currentBlobUrl = URL.createObjectURL(blob);
 
-          const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-          previewContainer.innerHTML = '';
-          previewContainer.className = 'pdf-mode';
-
-          const infoBar = document.createElement('div');
-          infoBar.className = 'pdf-badge';
-          infoBar.textContent = `Documento PDF • ${pdfDoc.numPages} página${pdfDoc.numPages === 1 ? '' : 's'}`;
-          previewContainer.appendChild(infoBar);
-
-          for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-            const page = await pdfDoc.getPage(pageNum);
-            const containerWidth = Math.min(previewContainer.clientWidth - 32, 850);
-            const unscaledViewport = page.getViewport({ scale: 1 });
-            const scale = Math.max(containerWidth / unscaledViewport.width, 1.1);
-            const viewport = page.getViewport({ scale });
-
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            canvas.height = viewport.height;
-            canvas.width = viewport.width;
-            canvas.className = 'pdf-canvas';
-
-            previewContainer.appendChild(canvas);
-            await page.render({ canvasContext: ctx, viewport }).promise;
-          }
+          currentPdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          currentPdfPagesCount = currentPdfDoc.numPages;
+          pdfZoomBar.classList.remove('hidden');
+          await renderPdfPages();
           return;
         }
 
@@ -1120,7 +1281,7 @@
           const rawBlob = await entry.async('blob');
           currentBlobUrl = URL.createObjectURL(rawBlob);
           previewContainer.innerHTML = `
-            <video controls autoplay playsinline src="${currentBlobUrl}" style="max-width:100%; max-height:70vh; border-radius:12px; background:#000;"></video>
+            <video controls autoplay playsinline src="${currentBlobUrl}" style="max-width:100%; max-height:75vh; border-radius:12px; background:#000;"></video>
           `;
           return;
         }
