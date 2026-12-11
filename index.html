@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>ZipPeek — Visor ZIP sin descomprimir</title>
+
+  <!-- Manifiesto físico para Android WebAPK -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/337/337960.png" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Iconos Lucide -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #18181b; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+    .checkerboard {
+      background-color: #18181b;
+      background-image:
+        linear-gradient(45deg, #27272a 25%, transparent 25%),
+        linear-gradient(-45deg, #27272a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #27272a 75%),
+        linear-gradient(-45deg, transparent 75%, #27272a 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 h-screen flex flex-col overflow-hidden select-none">
+
+  <!-- Barra Superior -->
+  <header class="h-14 border-b border-zinc-800 bg-zinc-900/95 px-3 sm:px-4 flex items-center justify-between shrink-0 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button id="toggleSidebarBtn" class="hidden md:hidden p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200" title="Ver archivos">
+        <i data-lucide="folder-tree" class="w-4 h-4"></i>
+      </button>
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+        <i data-lucide="archive" class="w-4 h-4 text-white"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-bold text-sm tracking-tight text-white flex items-center gap-1.5">
+          ZipPeek
+          <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">PWA</span>
+        </h1>
+        <p id="zipFileName" class="text-[11px] text-zinc-400 truncate max-w-[160px] sm:max-w-xs">Ningún archivo abierto</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="installBtn" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition shadow-sm">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        <span>Instalar App</span>
+      </button>
+
+      <button id="helpBtn" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs transition" title="Cómo abrir desde correo o WhatsApp">
+        <i data-lucide="help-circle" class="w-4 h-4"></i>
+      </button>
+
+      <label class="cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow-sm">
+        <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+        <span>Abrir ZIP</span>
+        <input type="file" id="zipInput" accept=".zip,application/zip,application/x-zip-compressed" class="hidden" />
+      </label>
+    </div>
+  </header>
+
+  <!-- Pantalla Inicial (Dropzone) -->
+  <main id="dropZone" class="flex-1 flex flex-col items-center justify-center p-6 text-center transition-colors">
+    <div class="max-w-md w-full border-2 border-dashed border-zinc-700 hover:border-indigo-500 rounded-2xl p-8 bg-zinc-900/50 transition-all">
+      <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mx-auto mb-4 text-indigo-400">
+        <i data-lucide="file-archive" class="w-7 h-7"></i>
+      </div>
+      <h2 class="text-lg font-semibold text-white mb-2">Abre cualquier archivo ZIP al instante</h2>
+      <p class="text-xs text-zinc-400 mb-6 leading-relaxed">
+        Explora carpetas, lee documentos PDF, revisa imágenes, código o audios directamente en la memoria de tu dispositivo sin descomprimir.
+      </p>
+
+      <label class="cursor-pointer inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition shadow-lg shadow-indigo-600/20">
+        <i data-lucide="upload" class="w-4 h-4"></i>
+        <span>Seleccionar archivo .ZIP</span>
+        <input type="file" id="zipInputMain" accept=".zip,application/zip,application/x-zip-compressed" class="hidden" />
+      </label>
+
+      <div id="androidTipBox" class="mt-6 p-3 rounded-xl bg-zinc-800/70 border border-zinc-700/70 text-left">
+        <p class="text-[11px] font-medium text-indigo-300 flex items-center gap-1.5 mb-1">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          Consejo para Android (Gmail / WhatsApp):
+        </p>
+        <p class="text-[11px] text-zinc-400 leading-relaxed">
+          Instala esta app en tu teléfono. Luego, cuando recibas un <strong>.zip</strong>, pulsa <strong>Compartir</strong> (o Abrir con) y elige <strong>ZipPeek</strong>.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Espacio de Trabajo Principal -->
+  <div id="workspace" class="hidden flex-1 flex flex-col md:flex-row overflow-hidden relative">
+    
+    <!-- Panel Lateral: Árbol de Archivos -->
+    <aside id="sidebarPanel" class="w-full md:w-80 border-b md:border-b-0 md:border-r border-zinc-800 bg-zinc-900 flex flex-col shrink-0 h-1/2 md:h-full z-10">
+      <div class="p-2.5 border-b border-zinc-800 flex items-center gap-2">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2.5"></i>
+          <input type="text" id="searchInput" placeholder="Buscar archivo..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <button id="backNestedBtn" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-medium hover:bg-amber-500/30" title="Volver al ZIP anterior">
+          ← Volver
+        </button>
+      </div>
+
+      <div id="zipStats" class="px-3 py-1.5 bg-zinc-950/60 border-b border-zinc-800/80 text-[11px] text-zinc-400 flex justify-between">
+        <span id="fileCountLabel">0 archivos</span>
+        <span id="totalSizeLabel">0 KB</span>
+      </div>
+
+      <div id="fileTree" class="flex-1 overflow-y-auto p-2 space-y-0.5 text-xs"></div>
+    </aside>
+
+    <!-- Panel Derecho: Visor de Contenido -->
+    <section class="flex-1 flex flex-col bg-zinc-950 overflow-hidden h-1/2 md:h-full">
+      <!-- Barra del archivo abierto -->
+      <div id="previewHeader" class="h-11 border-b border-zinc-800 bg-zinc-900/70 px-3 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="file" id="previewIcon" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+          <span id="previewFileName" class="text-xs font-medium text-zinc-200 truncate">Selecciona un archivo de la lista</span>
+        </div>
+        <div id="previewActions" class="hidden items-center gap-1.5 shrink-0">
+          <button id="openTabBtn" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] flex items-center gap-1 transition">
+            <i data-lucide="external-link" class="w-3 h-3"></i>
+            <span class="hidden sm:inline">Pestaña</span>
+          </button>
+          <button id="downloadSingleBtn" class="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] flex items-center gap-1 transition">
+            <i data-lucide="download" class="w-3 h-3"></i>
+            <span>Extraer</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Contenedor de Vista Previa -->
+      <div id="previewContainer" class="flex-1 overflow-auto flex items-center justify-center p-4 relative">
+        <div class="text-center text-zinc-500">
+          <i data-lucide="eye" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+          <p class="text-xs">Toca cualquier archivo para visualizarlo aquí</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal de Ayuda para Android -->
+  <div id="helpModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-4 h-4 text-indigo-400"></i>
+          Usar ZipPeek desde Correo o WhatsApp
+        </h3>
+        <button id="closeHelpBtn" class="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <ol class="space-y-3 text-xs text-zinc-300 list-decimal pl-4 leading-relaxed">
+        <li>Abre esta página en <strong>Google Chrome</strong> en tu Android.</li>
+        <li>Toca el botón verde <strong>"Instalar App"</strong> arriba (o menú <span class="px-1.5 py-0.5 bg-zinc-800 rounded">⋮</span> → <strong>Instalar aplicación</strong>).</li>
+        <li>Espera unos segundos a que Android instale el acceso directo nativo.</li>
+        <li>Cuando recibas un archivo <strong>.zip</strong> en Gmail, WhatsApp o tu gestor de archivos, toca <strong>Compartir</strong> (o <em>Abrir con</em>) y selecciona <strong>ZipPeek</strong>.</li>
+      </ol>
+      <button id="closeHelpBtnBottom" class="mt-5 w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">
+        Entendido
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Configurar worker de PDF.js
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    lucide.createIcons();
+
+    // Estado Global
+    let currentZip = null;
+    let currentZipName = '';
+    let zipHistoryStack = [];
+    let currentBlobUrl = null;
+    let currentSelectedEntry = null;
+    let deferredInstallPrompt = null;
+
+    // Elementos DOM
+    const dropZone = document.getElementById('dropZone');
+    const workspace = document.getElementById('workspace');
+    const zipFileNameEl = document.getElementById('zipFileName');
+    const fileTreeEl = document.getElementById('fileTree');
+    const searchInput = document.getElementById('searchInput');
+    const fileCountLabel = document.getElementById('fileCountLabel');
+    const totalSizeLabel = document.getElementById('totalSizeLabel');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewFileName = document.getElementById('previewFileName');
+    const previewActions = document.getElementById('previewActions');
+    const backNestedBtn = document.getElementById('backNestedBtn');
+    const installBtn = document.getElementById('installBtn');
+    const helpModal = document.getElementById('helpModal');
+
+    // 1. Registrar Service Worker real para Android Share Target
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Error registrando Service Worker:', err);
+        });
+      });
+    }
+
+    // 2. Capturar evento de instalación PWA en Android
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      installBtn.classList.remove('hidden');
+      installBtn.classList.add('flex');
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        installBtn.classList.add('hidden');
+      }
+      deferredInstallPrompt = null;
+    });
+
+    // 3. Recibir archivo ZIP desde "Abrir con" (File Handling API)
+    if ('launchQueue' in window) {
+      window.launchQueue.setConsumer(async (launchParams) => {
+        if (!launchParams.files || launchParams.files.length === 0) return;
+        try {
+          const fileHandle = launchParams.files[0];
+          const file = await fileHandle.getFile();
+          await loadZipFile(file);
+        } catch (err) {
+          console.error('Error abriendo archivo desde launchQueue:', err);
+        }
+      });
+    }
+
+    // 4. Recibir archivo ZIP desde el menú "Compartir" de Android (Web Share Target)
+    async function checkSharedZipFromAndroid() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('shared_zip') === '1') {
+        try {
+          const cache = await caches.open('zippeek-shared-files');
+          const response = await cache.match('/latest-shared-zip');
+          if (response) {
+            const rawName = response.headers.get('X-File-Name');
+            const decodedName = rawName ? decodeURIComponent(rawName) : 'archivo-compartido.zip';
+            const blob = await response.blob();
+            const file = new File([blob], decodedName, { type: 'application/zip' });
+            await cache.delete('/latest-shared-zip');
+            window.history.replaceState({}, document.title, './index.html');
+            await loadZipFile(file);
+          }
+        } catch (err) {
+          console.error('Error leyendo archivo compartido:', err);
+        }
+      }
+    }
+    checkSharedZipFromAndroid();
+
+    // Eventos de carga manual y Drag & Drop
+    document.getElementById('zipInput').addEventListener('change', (e) => {
+      if (e.target.files[0]) loadZipFile(e.target.files[0]);
+    });
+    document.getElementById('zipInputMain').addEventListener('change', (e) => {
+      if (e.target.files[0]) loadZipFile(e.target.files[0]);
+    });
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      document.body.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('bg-indigo-950/20');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      document.body.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('bg-indigo-950/20');
+      });
+    });
+    document.body.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) loadZipFile(file);
+    });
+
+    // Modal de ayuda
+    document.getElementById('helpBtn').addEventListener('click', () => helpModal.classList.remove('hidden'));
+    document.getElementById('closeHelpBtn').addEventListener('click', () => helpModal.classList.add('hidden'));
+    document.getElementById('closeHelpBtnBottom').addEventListener('click', () => helpModal.classList.add('hidden'));
+
+    // Volver de un ZIP anidado
+    backNestedBtn.addEventListener('click', () => {
+      if (zipHistoryStack.length === 0) return;
+      const prev = zipHistoryStack.pop();
+      currentZip = prev.zip;
+      currentZipName = prev.name;
+      zipFileNameEl.textContent = currentZipName;
+      if (zipHistoryStack.length === 0) backNestedBtn.classList.add('hidden');
+      renderFileTree();
+    });
+
+    // Cargar y analizar el archivo ZIP
+    async function loadZipFile(fileOrBlob, customName = null, isNested = false) {
+      try {
+        const name = customName || fileOrBlob.name || 'archivo.zip';
+        if (isNested && currentZip) {
+          zipHistoryStack.push({ zip: currentZip, name: currentZipName });
+          backNestedBtn.classList.remove('hidden');
+        } else if (!isNested) {
+          zipHistoryStack = [];
+          backNestedBtn.classList.add('hidden');
+        }
+
+        const arrayBuffer = await fileOrBlob.arrayBuffer();
+        currentZip = await JSZip.loadAsync(arrayBuffer);
+        currentZipName = name;
+
+        zipFileNameEl.textContent = name;
+        dropZone.classList.add('hidden');
+        workspace.classList.remove('hidden');
+
+        resetPreview();
+        renderFileTree();
+      } catch (err) {
+        alert('No se pudo leer el archivo ZIP. Verifica que no esté dañado o cifrado con contraseña.');
+        console.error(err);
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function getFileIcon(filename) {
+      const ext = filename.split('.').pop().toLowerCase();
+      if (['pdf'].includes(ext)) return { icon: 'file-text', color: 'text-rose-400' };
+      if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) return { icon: 'image', color: 'text-emerald-400' };
+      if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) return { icon: 'film', color: 'text-purple-400' };
+      if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) return { icon: 'music', color: 'text-amber-400' };
+      if (['zip'].includes(ext)) return { icon: 'archive', color: 'text-indigo-400' };
+      if (['js', 'ts', 'html', 'css', 'json', 'xml', 'py', 'java', 'kt', 'md', 'txt', 'csv', 'log', 'sql'].includes(ext)) {
+        return { icon: 'file-code', color: 'text-sky-400' };
+      }
+      return { icon: 'file', color: 'text-zinc-400' };
+    }
+
+    function resolveZipEntry(fullPath) {
+      if (!currentZip) return null;
+      if (currentZip.files[fullPath]) return currentZip.files[fullPath];
+      const normalized = fullPath.replace(/\\/g, '/');
+      if (currentZip.files[normalized]) return currentZip.files[normalized];
+      const key = Object.keys(currentZip.files).find(k => k.replace(/\\/g, '/') === normalized);
+      return key ? currentZip.files[key] : null;
+    }
+
+    // Construir árbol jerárquico
+    function renderFileTree(filterText = '') {
+      fileTreeEl.innerHTML = '';
+      if (!currentZip) return;
+
+      const root = { name: '', children: {}, files: [] };
+      let totalFiles = 0;
+      let totalBytes = 0;
+      const query = filterText.trim().toLowerCase();
+
+      Object.keys(currentZip.files).forEach((rawPath) => {
+        const entry = currentZip.files[rawPath];
+        if (entry.dir) return;
+        if (rawPath.startsWith('__MACOSX/') || rawPath.endsWith('.DS_Store')) return;
+
+        const cleanPath = rawPath.replace(/\\/g, '/');
+        if (query && !cleanPath.toLowerCase().includes(query)) return;
+
+        totalFiles++;
+        const uncompressedSize = entry._data ? entry._data.uncompressedSize : 0;
+        totalBytes += uncompressedSize;
+
+        const parts = cleanPath.split('/');
+        const fileName = parts.pop();
+        let currentNode = root;
+
+        parts.forEach((folder) => {
+          if (!currentNode.children[folder]) {
+            currentNode.children[folder] = { name: folder, children: {}, files: [] };
+          }
+          currentNode = currentNode.children[folder];
+        });
+
+        currentNode.files.push({
+          name: fileName,
+          fullPath: rawPath,
+          size: uncompressedSize
+        });
+      });
+
+      fileCountLabel.textContent = `${totalFiles} archivo${totalFiles === 1 ? '' : 's'}`;
+      totalSizeLabel.textContent = formatBytes(totalBytes);
+
+      if (totalFiles === 0) {
+        fileTreeEl.innerHTML = `<div class="p-4 text-center text-zinc-500 text-xs">No se encontraron archivos</div>`;
+        return;
+      }
+
+      function buildDomNode(node, depth = 0) {
+        const fragment = document.createDocumentFragment();
+
+        // Carpetas ordenadas alfabéticamente
+        Object.keys(node.children).sort((a, b) => a.localeCompare(b)).forEach((folderName) => {
+          const folderNode = node.children[folderName];
+          const wrapper = document.createElement('div');
+
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-1.5 py-1.5 px-2 rounded-lg hover:bg-zinc-800/80 cursor-pointer text-zinc-300 font-medium';
+          row.style.paddingLeft = `${depth * 14 + 8}px`;
+          row.innerHTML = `
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-500 transition-transform folder-chevron"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+            <span class="truncate">${folderName}</span>
+          `;
+
+          const childrenContainer = document.createElement('div');
+          childrenContainer.appendChild(buildDomNode(folderNode, depth + 1));
+
+          row.addEventListener('click', () => {
+            childrenContainer.classList.toggle('hidden');
+            const chevron = row.querySelector('.folder-chevron');
+            if (chevron) chevron.classList.toggle('-rotate-90');
+          });
+
+          wrapper.appendChild(row);
+          wrapper.appendChild(childrenContainer);
+          fragment.appendChild(wrapper);
+        });
+
+        // Archivos ordenados alfabéticamente
+        node.files.sort((a, b) => a.name.localeCompare(b.name)).forEach((fileItem) => {
+          const { icon, color } = getFileIcon(fileItem.name);
+          const row = document.createElement('div');
+          row.className = 'file-row flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg hover:bg-zinc-800/80 cursor-pointer text-zinc-300 transition';
+          row.style.paddingLeft = `${depth * 14 + 22}px`;
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="${icon}" class="w-3.5 h-3.5 ${color} shrink-0"></i>
+              <span class="truncate">${fileItem.name}</span>
+            </div>
+            <span class="text-[10px] text-zinc-500 shrink-0">${formatBytes(fileItem.size)}</span>
+          `;
+
+          row.addEventListener('click', () => {
+            document.querySelectorAll('.file-row').forEach(el => el.classList.remove('bg-indigo-600/20', 'text-indigo-200'));
+            row.classList.add('bg-indigo-600/20', 'text-indigo-200');
+            openArchivedFile(fileItem);
+          });
+
+          fragment.appendChild(row);
+        });
+
+        return fragment;
+      }
+
+      fileTreeEl.appendChild(buildDomNode(root, 0));
+      lucide.createIcons();
+    }
+
+    searchInput.addEventListener('input', (e) => renderFileTree(e.target.value));
+
+    function resetPreview() {
+      if (currentBlobUrl) {
+        URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = null;
+      }
+      currentSelectedEntry = null;
+      previewFileName.textContent = 'Selecciona un archivo de la lista';
+      previewActions.classList.add('hidden');
+      previewActions.classList.remove('flex');
+      previewContainer.innerHTML = `
+        <div class="text-center text-zinc-500">
+          <i data-lucide="eye" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+          <p class="text-xs">Toca cualquier archivo para visualizarlo aquí</p>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    // Abrir y renderizar archivo interno en memoria
+    async function openArchivedFile(fileItem) {
+      const entry = resolveZipEntry(fileItem.fullPath);
+      if (!entry) return;
+
+      if (currentBlobUrl) {
+        URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = null;
+      }
+
+      currentSelectedEntry = { entry, name: fileItem.name, size: fileItem.size };
+      previewFileName.textContent = fileItem.name;
+      previewActions.classList.remove('hidden');
+      previewActions.classList.add('flex');
+
+      previewContainer.innerHTML = `
+        <div class="flex flex-col items-center gap-2 text-zinc-400">
+          <div class="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+          <span class="text-xs">Cargando en memoria...</span>
+        </div>
+      `;
+
+      const ext = fileItem.name.split('.').pop().toLowerCase();
+
+      try {
+        // 1. ZIP Anidado
+        if (ext === 'zip') {
+          const blob = await entry.async('blob');
+          await loadZipFile(blob, fileItem.name, true);
+          return;
+        }
+
+        // 2. Documentos PDF (Renderizado con PDF.js en Canvas)
+        if (ext === 'pdf') {
+          const arrayBuffer = await entry.async('arraybuffer');
+          const blob = new Blob([arrayBuffer], { type: 'application/pdf' });
+          currentBlobUrl = URL.createObjectURL(blob);
+
+          const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          previewContainer.innerHTML = '';
+          previewContainer.className = 'flex-1 overflow-auto p-3 sm:p-5 bg-zinc-950 flex flex-col items-center gap-4';
+
+          const infoBar = document.createElement('div');
+          infoBar.className = 'sticky top-0 z-10 px-3 py-1 rounded-full bg-zinc-900/90 border border-zinc-700 text-[11px] text-zinc-300 shadow';
+          infoBar.textContent = `Documento PDF • ${pdfDoc.numPages} página${pdfDoc.numPages === 1 ? '' : 's'}`;
+          previewContainer.appendChild(infoBar);
+
+          for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+            const page = await pdfDoc.getPage(pageNum);
+            const containerWidth = Math.min(previewContainer.clientWidth - 32, 850);
+            const unscaledViewport = page.getViewport({ scale: 1 });
+            const scale = Math.max(containerWidth / unscaledViewport.width, 1.1);
+            const viewport = page.getViewport({ scale });
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            canvas.className = 'max-w-full h-auto rounded-lg shadow-xl bg-white';
+
+            previewContainer.appendChild(canvas);
+            await page.render({ canvasContext: ctx, viewport }).promise;
+          }
+          return;
+        }
+
+        // Restablecer clases del contenedor para el resto de formatos
+        previewContainer.className = 'flex-1 overflow-auto flex items-center justify-center p-4 relative';
+
+        // 3. Imágenes
+        if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) {
+          const mimeMap = {
+            png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+            gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp'
+          };
+          const rawBlob = await entry.async('blob');
+          const typedBlob = new Blob([rawBlob], { type: mimeMap[ext] || 'image/png' });
+          currentBlobUrl = URL.createObjectURL(typedBlob);
+
+          previewContainer.innerHTML = `
+            <div class="checkerboard p-3 rounded-xl border border-zinc-800 max-w-full max-h-full flex items-center justify-center overflow-auto">
+              <img src="${currentBlobUrl}" alt="${fileItem.name}" class="max-w-full max-h-[75vh] object-contain rounded" />
+            </div>
+          `;
+          return;
+        }
+
+        // 4. Audio
+        if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) {
+          const rawBlob = await entry.async('blob');
+          currentBlobUrl = URL.createObjectURL(rawBlob);
+          previewContainer.innerHTML = `
+            <div class="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl text-center max-w-sm w-full">
+              <i data-lucide="music" class="w-10 h-10 text-amber-400 mx-auto mb-3"></i>
+              <p class="text-xs font-medium text-zinc-200 mb-4 truncate">${fileItem.name}</p>
+              <audio controls autoplay src="${currentBlobUrl}" class="w-full"></audio>
+            </div>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        // 5. Video
+        if (['mp4', 'webm', 'mov'].includes(ext)) {
+          const rawBlob = await entry.async('blob');
+          currentBlobUrl = URL.createObjectURL(rawBlob);
+          previewContainer.innerHTML = `
+            <video controls autoplay playsinline src="${currentBlobUrl}" class="max-w-full max-h-[75vh] rounded-xl border border-zinc-800 bg-black"></video>
+          `;
+          return;
+        }
+
+        // 6. Texto y Código Fuente
+        const textExts = ['txt', 'md', 'json', 'js', 'ts', 'jsx', 'tsx', 'html', 'htm', 'css', 'xml', 'csv', 'log', 'py', 'java', 'kt', 'c', 'cpp', 'h', 'sh', 'yaml', 'yml', 'ini', 'env', 'sql'];
+        if (textExts.includes(ext)) {
+          const textContent = await entry.async('string');
+          const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+          currentBlobUrl = URL.createObjectURL(blob);
+
+          const pre = document.createElement('pre');
+          pre.className = 'w-full h-full overflow-auto bg-zinc-900/90 border border-zinc-800 rounded-xl p-4 text-xs font-mono text-zinc-200 whitespace-pre-wrap break-words select-text leading-relaxed';
+          pre.textContent = textContent;
+
+          previewContainer.innerHTML = '';
+          previewContainer.appendChild(pre);
+          return;
+        }
+
+        // 7. Otros formatos no previsualizables
+        const rawBlob = await entry.async('blob');
+        currentBlobUrl = URL.createObjectURL(rawBlob);
+        previewContainer.innerHTML = `
+          <div class="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl text-center max-w-sm w-full">
+            <i data-lucide="file-question" class="w-10 h-10 text-zinc-400 mx-auto mb-3"></i>
+            <p class="text-sm font-medium text-white mb-1 truncate">${fileItem.name}</p>
+            <p class="text-xs text-zinc-400 mb-4">Tamaño: ${formatBytes(fileItem.size)} • Formato .${ext}</p>
+            <button id="fallbackDownloadBtn" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">
+              Descargar este archivo
+            </button>
+          </div>
+        `;
+        lucide.createIcons();
+        document.getElementById('fallbackDownloadBtn').addEventListener('click', triggerSingleDownload);
+
+      } catch (err) {
+        console.error(err);
+        previewContainer.innerHTML = `<p class="text-xs text-rose-400">Error al abrir el archivo: ${err.message}</p>`;
+      }
+    }
+
+    // Acciones de descargar o abrir en pestaña nueva
+    async function triggerSingleDownload() {
+      if (!currentSelectedEntry) return;
+      const blob = await currentSelectedEntry.entry.async('blob');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = currentSelectedEntry.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    document.getElementById('downloadSingleBtn').addEventListener('click', triggerSingleDownload);
+
+    document.getElementById('openTabBtn').addEventListener('click', () => {
+      if (currentBlobUrl) window.open(currentBlobUrl, '_blank');
+    });
+  </script>
+</body>
+</html>
