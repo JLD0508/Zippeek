@@ -982,7 +982,7 @@
 
     if (window.lucide) lucide.createIcons();
 
-    const HISTORY_STORAGE_KEY = 'zippeek_recent_history_v2';
+    const HISTORY_STORAGE_KEY = 'zippeek_recent_history_v3';
 
     let currentZip = null;
     let currentZipName = '';
@@ -990,8 +990,10 @@
     let currentBlobUrl = null;
     let currentSelectedEntry = null;
     let deferredInstallPrompt = null;
+    let openedFromHistory = false;
 
     const sessionFileCache = new Map();
+    const sessionZipCache = new Map();
 
     let isExpandedView = false;
     let currentPdfDoc = null;
@@ -1008,6 +1010,7 @@
 
     const dropZone = document.getElementById('dropZone');
     const workspace = document.getElementById('workspace');
+    const sidebarPanel = document.getElementById('sidebarPanel');
     const zipFileNameEl = document.getElementById('zipFileName');
     const fileTreeEl = document.getElementById('fileTree');
     const searchInput = document.getElementById('searchInput');
@@ -1044,6 +1047,10 @@
       }, 2500);
     }
 
+    function hasActiveContentView() {
+      return !workspace.classList.contains('hidden') && (Boolean(currentZip) || openedFromHistory || Boolean(currentSelectedEntry));
+    }
+
     function returnToHomeScreen() {
       if (currentBlobUrl) {
         URL.revokeObjectURL(currentBlobUrl);
@@ -1058,8 +1065,10 @@
       activeMediaType = null;
       zoomScale = 1.0;
       imageNaturalRatio = 1.0;
+      openedFromHistory = false;
       webBackArmed = false;
 
+      sidebarPanel.classList.remove('hidden');
       zipFileNameEl.textContent = 'Ningún archivo abierto';
       searchInput.value = '';
       fileTreeEl.innerHTML = '';
@@ -1073,7 +1082,6 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    // Llamado desde MainActivity.kt al pulsar Atrás en Android
     window.zipPeekHandleBack = function() {
       if (!tabOverlay.classList.contains('hidden')) {
         tabOverlay.classList.add('hidden');
@@ -1092,14 +1100,13 @@
         setExpandedView(false);
         return 'handled';
       }
-      if (!workspace.classList.contains('hidden') && currentZip) {
+      if (hasActiveContentView()) {
         returnToHomeScreen();
         return 'handled';
       }
       return 'exit';
     };
 
-    // Soporte para botón Atrás del navegador web cuando está en la pantalla de inicio
     try {
       history.pushState({ zippeekHomeGuard: true }, '');
     } catch (_) {}
@@ -1126,7 +1133,7 @@
         try { history.pushState({ zippeekHomeGuard: true }, ''); } catch (_) {}
         return;
       }
-      if (!workspace.classList.contains('hidden') && currentZip) {
+      if (hasActiveContentView()) {
         returnToHomeScreen();
         try { history.pushState({ zippeekHomeGuard: true }, ''); } catch (_) {}
         return;
@@ -1156,8 +1163,11 @@
       } catch (_) {}
     }
 
-    function recordHistoryItem({ type, name, zipName, fullPath, size, entry }) {
+    function recordHistoryItem({ type, name, zipName, fullPath, size, entry, zipBlob }) {
       const id = `${type}:${zipName || ''}:${fullPath || name}`;
+      if (type === 'zip' && zipBlob) {
+        sessionZipCache.set(id, { blob: zipBlob, name, size: size || 0 });
+      }
       if (type === 'file' && entry) {
         sessionFileCache.set(id, { entry, name, zipName: zipName || '', fullPath: fullPath || '', size: size || 0 });
       }
@@ -1201,11 +1211,22 @@
       items.forEach((item) => {
         const row = document.createElement('div');
         row.className = 'history-item';
-        const cached = sessionFileCache.get(item.id);
-        const canOpenNow = item.type === 'file' && (Boolean(cached) || (currentZip && item.zipName === currentZipName && Boolean(resolveZipEntry(item.fullPath))));
+        const cachedFile = sessionFileCache.get(item.id);
+        const cachedZip = sessionZipCache.get(item.id);
+
+        let badgeText = item.type === 'zip' ? 'ZIP' : 'ARCHIVO';
+        let canOpenNow = false;
+
+        if (item.type === 'zip') {
+          canOpenNow = Boolean(cachedZip);
+          badgeText = canOpenNow ? 'ABRIR ZIP' : 'ELEGIR ZIP';
+        } else {
+          canOpenNow = Boolean(cachedFile) || (currentZip && item.zipName === currentZipName && Boolean(resolveZipEntry(item.fullPath)));
+          badgeText = canOpenNow ? 'ABRIR' : 'REABRIR ZIP';
+        }
 
         const subtitle = item.type === 'zip'
-          ? `ZIP • ${formatHistoryTime(item.timestamp)}`
+          ? `Archivo ZIP • ${formatBytes(item.size)} • ${formatHistoryTime(item.timestamp)}`
           : `${item.zipName || 'ZIP'} • ${formatBytes(item.size)} • ${formatHistoryTime(item.timestamp)}`;
 
         row.innerHTML = `
@@ -1213,27 +1234,39 @@
             <div class="history-name">${item.name}</div>
             <div class="history-sub">${subtitle}</div>
           </div>
-          <span class="badge">${item.type === 'zip' ? 'ZIP' : (canOpenNow ? 'ABRIR' : 'REABRIR ZIP')}</span>
+          <span class="badge">${badgeText}</span>
         `;
 
         row.addEventListener('click', async () => {
           historyModal.classList.add('hidden');
+
           if (item.type === 'zip') {
-            alert(`Para volver a cargar "${item.name}", usa el botón "Abrir ZIP" y selecciónalo.`);
+            if (cachedZip && cachedZip.blob) {
+              await loadZipFile(cachedZip.blob, cachedZip.name, false);
+            } else {
+              alert(`Toca "Abrir ZIP" para seleccionar "${item.name}" desde tu dispositivo.`);
+            }
             return;
           }
-          if (cached) {
+
+          if (cachedFile) {
+            openedFromHistory = true;
+            sidebarPanel.classList.add('hidden');
             workspace.classList.remove('hidden');
             dropZone.classList.add('hidden');
+            if (!zipFileNameEl.textContent || zipFileNameEl.textContent === 'Ningún archivo abierto') {
+              zipFileNameEl.textContent = cachedFile.zipName || item.name;
+            }
             await openArchivedFile({
-              name: cached.name,
-              fullPath: cached.fullPath,
-              size: cached.size,
-              directEntry: cached.entry,
-              sourceZipName: cached.zipName
+              name: cachedFile.name,
+              fullPath: cachedFile.fullPath,
+              size: cachedFile.size,
+              directEntry: cachedFile.entry,
+              sourceZipName: cachedFile.zipName
             });
             return;
           }
+
           if (currentZip && item.zipName === currentZipName && item.fullPath) {
             await openArchivedFile({
               name: item.name,
@@ -1242,6 +1275,7 @@
             });
             return;
           }
+
           alert(`Abre primero "${item.zipName}" con "Abrir ZIP" para cargar "${item.name}".`);
         });
 
@@ -1257,6 +1291,7 @@
     document.getElementById('closeHistoryBtnBottom').addEventListener('click', () => historyModal.classList.add('hidden'));
     document.getElementById('clearHistoryBtn').addEventListener('click', () => {
       sessionFileCache.clear();
+      sessionZipCache.clear();
       try { localStorage.removeItem(HISTORY_STORAGE_KEY); } catch (_) {}
       renderHistoryModal();
     });
@@ -1269,7 +1304,9 @@
         fullscreenBtnLabel.textContent = 'Minimizar';
       } else {
         viewerSection.classList.remove('fullscreen-mode');
-        minimizeBtn.classList.add('hidden');
+        if (!openedFromHistory) {
+          minimizeBtn.classList.add('hidden');
+        }
         fullscreenBtnLabel.textContent = 'Pantalla completa';
       }
       if (window.lucide) lucide.createIcons();
@@ -1281,7 +1318,13 @@
     }
 
     fullscreenBtn.addEventListener('click', () => setExpandedView(!isExpandedView));
-    minimizeBtn.addEventListener('click', () => setExpandedView(false));
+    minimizeBtn.addEventListener('click', () => {
+      if (isExpandedView) {
+        setExpandedView(false);
+      } else if (openedFromHistory) {
+        returnToHomeScreen();
+      }
+    });
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -1467,8 +1510,10 @@
         const arrayBuffer = await fileOrBlob.arrayBuffer();
         currentZip = await JSZip.loadAsync(arrayBuffer);
         currentZipName = name;
+        openedFromHistory = false;
         webBackArmed = false;
 
+        sidebarPanel.classList.remove('hidden');
         zipFileNameEl.textContent = name;
         dropZone.classList.add('hidden');
         workspace.classList.remove('hidden');
@@ -1477,7 +1522,8 @@
           type: 'zip',
           name,
           zipName: name,
-          size: fileOrBlob.size || 0
+          size: fileOrBlob.size || 0,
+          zipBlob: fileOrBlob
         });
 
         setExpandedView(false);
@@ -1715,6 +1761,11 @@
       previewFileName.textContent = fileItem.name;
       previewActions.classList.remove('hidden');
       previewContainer.className = 'centered-mode';
+
+      if (openedFromHistory) {
+        minimizeBtn.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
 
       recordHistoryItem({
         type: 'file',
