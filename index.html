@@ -755,6 +755,24 @@
       flex-shrink: 0;
     }
 
+    /* Toast flotante dentro de la web */
+    #toastBanner {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: #27272a;
+      color: #ffffff;
+      border: 1px solid #52525b;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 80;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+    }
+
     .c-rose { color: #fb7185; }
     .c-emerald { color: #34d399; }
     .c-purple { color: #c084fc; }
@@ -895,7 +913,7 @@
     </section>
   </div>
 
-  <!-- Vista Pestaña Interna con Botón Volver -->
+  <!-- Vista Pestaña Interna con Botón Volver Garantizado -->
   <div id="tabOverlay" class="hidden">
     <div class="tab-topbar">
       <button id="closeTabBtn" class="btn btn-minimize">
@@ -955,6 +973,8 @@
     </div>
   </div>
 
+  <div id="toastBanner" class="hidden"></div>
+
   <script>
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -971,20 +991,20 @@
     let currentSelectedEntry = null;
     let deferredInstallPrompt = null;
 
-    // Almacén en sesión para reabrir archivos del historial sin depender del ZIP activo
     const sessionFileCache = new Map();
 
-    // Estado de pantalla completa y zoom (PDF e imágenes)
     let isExpandedView = false;
     let currentPdfDoc = null;
     let currentPdfPagesCount = 0;
-    let activeMediaType = null; // 'pdf' | 'image' | null
+    let activeMediaType = null;
     let zoomScale = 1.0;
     let imageNaturalRatio = 1.0;
 
-    // Estado de pellizco (pinch-to-zoom)
     let pinchStartDistance = null;
     let pinchStartZoom = 1.0;
+
+    let webBackConfirmTimer = null;
+    let webBackArmed = false;
 
     const dropZone = document.getElementById('dropZone');
     const workspace = document.getElementById('workspace');
@@ -1012,6 +1032,113 @@
     const tabOverlay = document.getElementById('tabOverlay');
     const tabOverlayTitle = document.getElementById('tabOverlayTitle');
     const tabOverlayBody = document.getElementById('tabOverlayBody');
+    const toastBanner = document.getElementById('toastBanner');
+
+    function showWebToast(msg) {
+      toastBanner.textContent = msg;
+      toastBanner.classList.remove('hidden');
+      clearTimeout(webBackConfirmTimer);
+      webBackConfirmTimer = setTimeout(() => {
+        toastBanner.classList.add('hidden');
+        webBackArmed = false;
+      }, 2500);
+    }
+
+    function returnToHomeScreen() {
+      if (currentBlobUrl) {
+        URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = null;
+      }
+      currentZip = null;
+      currentZipName = '';
+      zipHistoryStack = [];
+      currentSelectedEntry = null;
+      currentPdfDoc = null;
+      currentPdfPagesCount = 0;
+      activeMediaType = null;
+      zoomScale = 1.0;
+      imageNaturalRatio = 1.0;
+      webBackArmed = false;
+
+      zipFileNameEl.textContent = 'Ningún archivo abierto';
+      searchInput.value = '';
+      fileTreeEl.innerHTML = '';
+      backNestedBtn.classList.add('hidden');
+      zoomBar.classList.add('hidden');
+      previewActions.classList.add('hidden');
+      setExpandedView(false);
+
+      workspace.classList.add('hidden');
+      dropZone.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Llamado desde MainActivity.kt al pulsar Atrás en Android
+    window.zipPeekHandleBack = function() {
+      if (!tabOverlay.classList.contains('hidden')) {
+        tabOverlay.classList.add('hidden');
+        tabOverlayBody.innerHTML = '';
+        return 'handled';
+      }
+      if (!historyModal.classList.contains('hidden')) {
+        historyModal.classList.add('hidden');
+        return 'handled';
+      }
+      if (!helpModal.classList.contains('hidden')) {
+        helpModal.classList.add('hidden');
+        return 'handled';
+      }
+      if (isExpandedView) {
+        setExpandedView(false);
+        return 'handled';
+      }
+      if (!workspace.classList.contains('hidden') && currentZip) {
+        returnToHomeScreen();
+        return 'handled';
+      }
+      return 'exit';
+    };
+
+    // Soporte para botón Atrás del navegador web cuando está en la pantalla de inicio
+    try {
+      history.pushState({ zippeekHomeGuard: true }, '');
+    } catch (_) {}
+
+    window.addEventListener('popstate', () => {
+      if (!tabOverlay.classList.contains('hidden')) {
+        tabOverlay.classList.add('hidden');
+        tabOverlayBody.innerHTML = '';
+        try { history.pushState({ zippeekHomeGuard: true }, ''); } catch (_) {}
+        return;
+      }
+      if (!historyModal.classList.contains('hidden')) {
+        historyModal.classList.add('hidden');
+        try { history.pushState({ zippeekHomeGuard: true }, ''); } catch (_) {}
+        return;
+      }
+      if (!helpModal.classList.contains('hidden')) {
+        helpModal.classList.add('hidden');
+        try { history.pushState({ zippeekHomeGuard: true }, ''); } catch (_) {}
+        return;
+      }
+      if (isExpandedView) {
+        setExpandedView(false);
+        try { history.pushState({ zippeekHomeGuard: true }, ''); } catch (_) {}
+        return;
+      }
+      if (!workspace.classList.contains('hidden') && currentZip) {
+        returnToHomeScreen();
+        try { history.pushState({ zippeekHomeGuard: true }, ''); } catch (_) {}
+        return;
+      }
+      if (!webBackArmed) {
+        webBackArmed = true;
+        showWebToast('Presiona atrás de nuevo para salir de ZipPeek');
+        try { history.pushState({ zippeekHomeGuard: true }, ''); } catch (_) {}
+      } else {
+        history.back();
+      }
+    });
 
     function getHistoryItems() {
       try {
@@ -1096,6 +1223,8 @@
             return;
           }
           if (cached) {
+            workspace.classList.remove('hidden');
+            dropZone.classList.add('hidden');
             await openArchivedFile({
               name: cached.name,
               fullPath: cached.fullPath,
@@ -1158,6 +1287,15 @@
       if (e.key === 'Escape') {
         if (!tabOverlay.classList.contains('hidden')) {
           tabOverlay.classList.add('hidden');
+          tabOverlayBody.innerHTML = '';
+          return;
+        }
+        if (!historyModal.classList.contains('hidden')) {
+          historyModal.classList.add('hidden');
+          return;
+        }
+        if (!helpModal.classList.contains('hidden')) {
+          helpModal.classList.add('hidden');
           return;
         }
         if (isExpandedView) {
@@ -1329,6 +1467,7 @@
         const arrayBuffer = await fileOrBlob.arrayBuffer();
         currentZip = await JSZip.loadAsync(arrayBuffer);
         currentZipName = name;
+        webBackArmed = false;
 
         zipFileNameEl.textContent = name;
         dropZone.classList.add('hidden');
